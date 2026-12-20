@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Playback</title>
-<meta name="claude:search" content="Playback is a YouTube-style video sharing site demo. Browse a grid of videos by category, search, open a watch page with a playable animated player, like, subscribe, comment and pick up-next videos. People can create an account, then a channel with a unique @handle and a public channel page you can open from the channels row on the home page. A Trending page ranks videos by how many views they get that day and starts over daily. Every channel automatically subscribes to Ashton, a verified channel with a check badge. Dark and light themes. Similar to YouTube.">
+<meta name="claude:search" content="Playback is a YouTube-style video sharing site demo. Browse a grid of videos by category, search, open a watch page with a playable animated player, like, subscribe, comment and pick up-next videos. People can create an account, then a channel with a unique @handle and a public channel page you can open from the channels row on the home page. A Trending page ranks videos by how many views they get that day and starts over daily. Every channel automatically subscribes to Ashton. Dark and light themes. Similar to YouTube.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f6f5f2">
@@ -87,25 +87,16 @@ h1{font-size:20px;line-height:1.3;margin:14px 0 8px}
 <header>
   <button class="logo" id="home" aria-label="Playback home"><i></i>Playback</button>
   <form class="search" id="sf" role="search" onsubmit="return false"><input id="q" type="search" placeholder="Search videos and channels" aria-label="Search"><button id="sb" type="submit" aria-label="Search">Search</button></form>
-  
   <button class="icon" id="trbtn">Trending</button>
   <button class="icon" id="chbtn" hidden>Create channel</button>
   <button class="icon" id="acct">Sign in</button>
 </header>
 <main id="app"></main>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
-/* Ashton sign-in: paste your Supabase project URL and anon (public) key below. Never put a password in this file. */
-const SB_URL="",SB_KEY="";
-const sb=(SB_URL&&SB_KEY&&window.supabase)?window.supabase.createClient(SB_URL,SB_KEY):null;
-const ASHTON_EMAIL="ashton@teamtop5.com";
-const V=[
-["v13","Welcome to Playback: a quick tour","Ashton","12K",1,"Learn",280,"orbits",95],
-["v14","Night drive, synth loop","Ashton","34K",2,"Music",300,"aurora",240]
-].map(a=>({id:a[0],title:a[1],ch:a[2],base:a[3],get views(){return fmtN(pn(this.base)+tot(this.id))},age:a[4]+" months ago",cat:a[5],hue:a[6],scene:a[7],dur:a[8]}));
-const CH={"Ashton":280};
-const bd=n=>n==="Ashton"?'<svg viewBox="0 0 16 16" width="16" height="16" role="img" aria-label="Verified" style="vertical-align:-2px;margin-left:5px"><title>Verified</title><circle cx="8" cy="8" r="8" fill="var(--accent)"/><path d="M4.5 8.2l2.3 2.3 4.7-4.9" fill="none" stroke="var(--accent-ink)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>':"";
-const H={"Ashton":"ashton"};
+const V=[].map(a=>({id:a[0],title:a[1],ch:a[2],base:a[3],get views(){return fmtN(pn(this.base)+tot(this.id))},age:a[4]+" months ago",cat:a[5],hue:a[6],scene:a[7],dur:a[8]}));
+const CH={};
+const bd=()=>"";
+const H={};
 const CATS=["All","Learn","Music"];
 let st={likes:{},subs:{},comments:{},theme:"",users:{},session:"",channels:{},views:{}};
 try{const s=localStorage.getItem("playback");if(s)st=Object.assign(st,JSON.parse(s))}catch(e){}
@@ -178,7 +169,7 @@ const MONTHS=["January","February","March","April","May","June","July","August",
 const fresh=()=>({step:1,first:"",last:"",m:"",d:"",y:"",u:"",show:false});
 let su=fresh(),back="";
 if(!st.users[st.session])st.session="";
-if(!st.ashtonOnly){st.channels={};st.subs=Object.fromEntries(Object.entries(st.subs).filter(([k])=>k.endsWith("|Ashton")));st.ashtonOnly=1;save()}
+if(!st.clearedChannels){st.channels={};st.subs=Object.fromEntries(Object.entries(st.subs).filter(([k])=>k.endsWith("|Ashton")));st.clearedChannels=1;save()}
 const nm=u=>u.first+(u.last?" "+u.last:"");
 const val=id=>($("#"+id)||{}).value||"";
 const fail=t=>{const e=$("#er");if(e)e.textContent=t};
@@ -216,26 +207,13 @@ function signup(){
 }
 function signin(){
  cancelAnimationFrame(raf);
- card("Sign in","to continue to Playback",field("u","Username","","text",'autocomplete="username" autocapitalize="none"')+field("p","Password","","password",'autocomplete="current-password"')+showChk(false)+'<button class="lnk" id="ash" style="margin-top:14px">Ashton channel sign in</button>','<button class="lnk" id="alt">Create account</button><button class="pill pri" id="nx">Sign in</button>');
+ card("Sign in","to continue to Playback",field("u","Username","","text",'autocomplete="username" autocapitalize="none"')+field("p","Password","","password",'autocomplete="current-password"')+showChk(false),'<button class="lnk" id="alt">Create account</button><button class="pill pri" id="nx">Sign in</button>');
  $("#alt").onclick=()=>{location.hash="signup"};
- $("#ash").onclick=ashSign;
  $("#sh").onchange=e=>{$("#p").type=e.target.checked?"text":"password"};
  $("#nx").onclick=async()=>{const u=val("u").trim().toLowerCase().replace(/^@/,""),r=st.users[u];if(!r||(await hash(val("p"),r.salt))!==r.h)return fail("Wrong username or password. Try again or create an account.");st.session=u;save();hdr();const b=back;back="";location.hash=b}
 }
-const myCh=()=>st.session==="ashton-owner"?"ashton":(Object.keys(st.channels).find(h=>st.channels[h].owner===st.session)||"");
+const myCh=()=>Object.keys(st.channels).find(h=>st.channels[h].owner===st.session)||"";
 function hdr(){const u=st.users[st.session],c=myCh();$("#acct").textContent=u?"Sign out ("+u.first+")":"Sign in";const b=$("#chbtn");b.hidden=!u;b.textContent=c?"Your channel":"Create channel";b.onclick=()=>{location.hash=c?"channel-"+c:"create-channel"}}
-function ashSign(){
- cancelAnimationFrame(raf);
- card("Ashton channel sign in","Use the email for the Ashton channel.",field("ae","Email","","email",'autocomplete="email"')+field("ap","Password","","password",'autocomplete="current-password"')+showChk(false),'<button class="lnk" id="alt">Back</button><button class="pill pri" id="nx">Sign in</button>',"Your password is checked by the sign-in service and is never stored in this file.");
- $("#alt").onclick=()=>{signin()};
- $("#sh").onchange=e=>{$("#ap").type=e.target.checked?"text":"password"};
- $("#nx").onclick=async()=>{
-  if(!sb)return fail("Ashton sign-in isn’t set up yet. Add your Supabase URL and key near the top of the file.");
-  const {data,error}=await sb.auth.signInWithPassword({email:val("ae").trim(),password:val("ap")});
-  if(error||!data.user)return fail("Wrong email or password. Try again.");
-  if((data.user.email||"").toLowerCase()!==ASHTON_EMAIL||!data.user.email_confirmed_at){await sb.auth.signOut();return fail("This account can’t manage the Ashton channel.")}
-  st.users["ashton-owner"]={first:"Ashton",last:"",salt:"",h:"!"};st.session="ashton-owner";save();hdr();const b=back;back="";location.hash=b}
-}
 function mkch(){
  cancelAnimationFrame(raf);
  if(myCh()){location.hash="channel-"+myCh();return}
@@ -254,16 +232,16 @@ function chan(handle){
  cancelAnimationFrame(raf);
  const dn=Object.keys(H).find(n=>H[n]===handle),uc=st.channels[handle];
  if(!dn&&!uc){app.innerHTML=`<div class="empty">No channel has the handle @${esc(handle)}. Check the spelling or go back to the home page.</div>`;return}
- const name=dn||uc.name,hue=dn?CH[dn]:(handle.length*37+handle.charCodeAt(0))%360,key=dn||"@"+handle,mine=uc&&uc.owner===st.session,ownA=dn==="Ashton"&&st.session==="ashton-owner";
+ const name=dn||uc.name,hue=dn?CH[dn]:(handle.length*37+handle.charCodeAt(0))%360,key=dn||"@"+handle,mine=uc&&uc.owner===st.session;
  const n=new Set([...Object.keys(st.subs).filter(k=>st.subs[k]&&k.endsWith("|"+key)).map(k=>k.split("|")[0]),...(dn==="Ashton"?Object.values(st.channels).map(c=>c.owner):[])]).size,vids=dn?V.filter(v=>v.ch===dn):[],lockA=dn==="Ashton"&&!!myCh(),on=st.subs[st.session+"|"+key]||lockA;
- app.innerHTML=`<div style="height:120px;border-radius:14px;background:linear-gradient(120deg,hsl(${hue} 65% 40%),hsl(${(hue+70)%360} 70% 20%))"></div><div class="row" style="margin:16px 0"><span class="av" style="width:72px;height:72px;font-size:30px;background:hsl(${hue} 55% 42%)">${esc(name[0].toUpperCase())}</span><div class="grow"><h1 style="margin:0">${esc(name)}${dn?bd(dn):""}</h1><div class="sub">@${esc(handle)}${(uc||dn==="Ashton")?`, ${n} subscriber${n==1?"":"s"}`:""}, ${vids.length} video${vids.length==1?"":"s"}</div>${uc&&uc.desc?`<div style="margin-top:6px">${esc(uc.desc)}</div>`:""}${dn==="Ashton"?`<div style="margin-top:6px">Contact: <a href="mailto:ashton@teamtop5.com" style="color:var(--accent)">ashton@teamtop5.com</a></div>`:""}</div>${ownA?`<span class="pill on">Your channel</span>`:mine?`<button class="pill" id="del">Delete channel</button>`:`<button class="pill ${on?"on":""}" id="cs" ${lockA?'title="Every channel subscribes to Ashton"':""}>${on?"Subscribed":"Subscribe"}</button>`}</div>`+(vids.length?`<div class="grid">${vids.map(v=>`<button class="card" data-v="${v.id}">${thumb(v)}<div class="meta"><div><div class="t">${esc(v.title)}</div><div class="sub">${v.views} views, ${v.age}</div></div></div></button>`).join("")}</div>`:`<div class="empty">${mine?"Your channel is ready. Video uploads aren’t available in this demo yet.":"This channel hasn’t posted any videos yet."}</div>`);
+ app.innerHTML=`<div style="height:120px;border-radius:14px;background:linear-gradient(120deg,hsl(${hue} 65% 40%),hsl(${(hue+70)%360} 70% 20%))"></div><div class="row" style="margin:16px 0"><span class="av" style="width:72px;height:72px;font-size:30px;background:hsl(${hue} 55% 42%)">${esc(name[0].toUpperCase())}</span><div class="grow"><h1 style="margin:0">${esc(name)}${dn?bd(dn):""}</h1><div class="sub">@${esc(handle)}${(uc||dn==="Ashton")?`, ${n} subscriber${n==1?"":"s"}`:""}, ${vids.length} video${vids.length==1?"":"s"}</div>${uc&&uc.desc?`<div style="margin-top:6px">${esc(uc.desc)}</div>`:""}</div>${mine?`<button class="pill" id="del">Delete channel</button>`:`<button class="pill ${on?"on":""}" id="cs" ${lockA?'title="Every channel subscribes to Ashton"':""}>${on?"Subscribed":"Subscribe"}</button>`}</div>`+(vids.length?`<div class="grid">${vids.map(v=>`<button class="card" data-v="${v.id}">${thumb(v)}<div class="meta"><div><div class="t">${esc(v.title)}</div><div class="sub">${v.views} views, ${v.age}</div></div></div></button>`).join("")}</div>`:`<div class="empty">${mine?"Your channel is ready. Video uploads aren’t available in this demo yet.":"This channel hasn’t posted any videos yet."}</div>`);
  app.querySelectorAll("[data-v]").forEach(b=>b.onclick=()=>{location.hash="watch-"+b.dataset.v});
  app.querySelectorAll("canvas[data-t]").forEach(c=>{const u=V.find(x=>x.id===c.dataset.t);draw(c.getContext("2d"),u,2+u.hue%5,320,180)});
  if($("#cs"))$("#cs").onclick=()=>{if(!need()||lockA)return;st.subs[st.session+"|"+key]=!on;save();chan(handle)};
  if($("#del"))$("#del").onclick=e=>{if(e.target.dataset.c){delete st.channels[handle];Object.keys(st.subs).forEach(k=>{if(k.endsWith("|"+key))delete st.subs[k]});save();hdr();location.hash=""}else{e.target.dataset.c=1;e.target.textContent="Confirm delete"}};
  window.scrollTo(0,0);
 }
-$("#acct").onclick=()=>{if(st.session){if(sb&&st.session==="ashton-owner")sb.auth.signOut();st.session="";save();route()}else{back=location.hash.slice(1);location.hash="signin"}};
+$("#acct").onclick=()=>{if(st.session){st.session="";save();route()}else{back=location.hash.slice(1);location.hash="signin"}};
 const pn=s=>parseFloat(s)*(/M/i.test(s)?1e6:/K/i.test(s)?1e3:1);
 const fmtN=n=>Math.round(n).toLocaleString();
 function tot(id){return Object.values(st.views).reduce((a,d)=>a+(d[id]||0),0)}
@@ -296,9 +274,7 @@ $("#home").onclick=()=>{query="";cat="All";$("#q").value="";if(location.hash)loc
 $("#q").oninput=e=>{query=e.target.value;if(location.hash)location.hash="";else home()};
 $("#sb").onclick=()=>{if(location.hash)location.hash="";else home()};
 
-
 route();
-if(sb)sb.auth.getSession().then(({data})=>{const u=data.session&&data.session.user,ok=u&&(u.email||"").toLowerCase()===ASHTON_EMAIL&&u.email_confirmed_at;if(ok&&st.session!=="ashton-owner"){st.users["ashton-owner"]={first:"Ashton",last:"",salt:"",h:"!"};st.session="ashton-owner";save();route()}else if(!ok&&st.session==="ashton-owner"){st.session="";save();route()}});
 </script>
 </body>
 </html>
